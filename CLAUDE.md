@@ -1,11 +1,11 @@
-# CLAUDE.md - ondal-BE
+# CLAUDE.md - haedal-be
 
-> 전체 기획·설계 맥락: [docs 레포](https://github.com/KNU-HAEDAL-Website-v3/ondal-docs)
+> 전체 기획·설계 맥락: [docs 레포](https://github.com/KNU-HAEDAL-Website-v3/haedal-docs)
 > 이 파일: 백엔드 작업 시 필요한 최소 맥락 요약본
 
 ## 이 레포는
 
-Ondal(부트캠프 과제 제출·관리 플랫폼 + 온라인 저지)의 API 서버. Spring Boot + Gradle + PostgreSQL.
+Haedal(부트캠프 과제 제출·관리 플랫폼 + 온라인 저지)의 API 서버. Spring Boot + Gradle + MySQL.
 
 ## 핵심 설계 원칙
 
@@ -22,9 +22,8 @@ Ondal(부트캠프 과제 제출·관리 플랫폼 + 온라인 저지)의 API �
    - 상세: docs 레포 `docs/permissions.md`
 3. **분반 생성·운영진 지정: 전역 ADMIN 전용** - 최초 관리자는 DB 수동 지정(부트스트랩)
 4. **마감 판정: 서버 수신 시각 기준** - 저장은 UTC, 표시는 KST
-5. **인증 금지선: 홈페이지 비밀번호를 Ondal이 직접 받는 구조 금지**
-   - 연동: 홈페이지 Keycloak 로그인 - OIDC 인가 코드 + PKCE, BE 가 코드 교환, ID 토큰 클레임(username)으로 User 매칭 (docs 결정 7)
-   - 모드 `ondal.auth.mode`: prod = `oidc`(`auth/oidc/`), local·test = `stub`(loginId 만으로 로그인, prod 에서는 기동 거부)
+5. **인증 금지선: 홈페이지 비밀번호를 Haedal이 직접 받는 구조 금지**
+   - Google OIDC 인가 코드 + PKCE. 검증한 sub로만 사용자를 조회하고 첫 로그인은 승인 대기로 등록한다.
    - 세션·인터셉터·`@LoginUser` 는 모드와 무관하게 동일 - 인증 방식이 바뀌어도 도메인 코드는 손대지 않음
 
 ## 코드 규칙
@@ -44,6 +43,6 @@ Ondal(부트캠프 과제 제출·관리 플랫폼 + 온라인 저지)의 API �
 
 ## 스코프 (P1)
 
-- 포함: 로그인(홈페이지 Keycloak OIDC, 개발은 스텁) · 분반 CRUD+운영진 지정 · 수강생 배정 · 과제 CRUD · 제출 · 마감 판정 · 미제출자 대시보드
+- 포함: 로그인(Google OIDC) · 분반 CRUD+운영진 지정 · 수강생 배정 · 과제 CRUD · 제출 · 마감 판정 · 미제출자 대시보드
 - P1 제외(백로그): 출석부 / 수강신청 흐름 / 알림(2026-09-14 제외 확정) / Q&A 질문 글은 2026-09-09 P1 편입, 답변은 2026-09-14 P2 편입 - docs 결정 6·qna/design.md 결정 11, `qna` 슬라이스
-- P2 진행: 문제 라이브러리·태그·HOJ(`problem` 슬라이스, 2026-09-15 - 문제 CRUD는 운영진 이상(`@OperatorAnywhere`), 태그 어휘 관리는 ADMIN, 연습 제출·채점은 로그인 누구나. docs judge/design.md 결정 17) · 공지사항(`notice` 슬라이스, 2026-09-14 - 전체 공지는 관리자, 분반 공지는 운영진 이상. docs notice/design.md) · 출석부(`attendance` 슬라이스, 2026-09-14 - 차시 Session + 출석 기록, 표시는 운영진, 출석률은 서버 계산. docs attendance/design.md) · 자동채점(`judge` 슬라이스, 2026-09-14 - 과제의 테스트케이스 + 제출의 채점 결과 1행, 판정은 서버 비교기, 실행만 엔진. 엔진 모드 `ondal.judge.engine` = fake(local·test) | judge0(prod, url·token) | off(prod 기본 - 채점 대기). docs judge/design.md)
+- P2 진행: 문제 라이브러리·태그·HOJ(`problem` 슬라이스, 2026-09-15 - 문제 CRUD는 운영진 이상(`@OperatorAnywhere`), 태그 어휘 관리는 ADMIN, 연습 제출·채점은 로그인 누구나. docs judge/design.md 결정 17) · 공지사항(`notice` 슬라이스, 2026-09-14 - 전체 공지는 관리자, 분반 공지는 운영진 이상. docs notice/design.md) · 출석부(`attendance` 슬라이스, 2026-09-14 - 차시 Session + 출석 기록, 표시는 운영진, 출석률은 서버 계산. docs attendance/design.md) · 자동채점(`judge` 슬라이스, 2026-09-14 - 과제의 테스트케이스 + 제출의 채점 결과 1행, 판정은 서버 비교기, 실행만 엔진. 엔진 모드 `haedal.judge.engine` = fake(local·test) | judge0(prod, url·token) | off(prod 기본 - 채점 대기). docs judge/design.md)

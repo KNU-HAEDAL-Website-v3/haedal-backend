@@ -1,15 +1,21 @@
 services:
   db:
-    image: postgres:16
-    container_name: ondal-db
+    image: mysql:8.4
+    container_name: haedal-db
     environment:
-      POSTGRES_DB: ondal
-      POSTGRES_USER: ondal
-      POSTGRES_PASSWORD: ondal-local-password
+      MYSQL_DATABASE: haedal
+      MYSQL_USER: haedal
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+      MYSQL_PASSWORD: haedal-local-password
     ports:
-      - "5432:5432"
+      - "127.0.0.1:3306:3306"
     volumes:
-      - ondal-db-data:/var/lib/postgresql/data
+      - haedal-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_PASSWORD}\" mysql -h 127.0.0.1 -u haedal haedal -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
 
 volumes:
-  ondal-db-data:
+  haedal-mysql-data:
