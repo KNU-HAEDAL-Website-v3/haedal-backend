@@ -1,9 +1,9 @@
 # Judge0 CE 1.13.1 - 채점 엔진 (docs judge/infra.md)
 #
 # 어디서 도는가: 해달 서버의 Ubuntu 22.04 VM(multipass) 안 - 호스트 커널(7.0, cgroup v2 전용)에서는 1.13.1 이 돌지 않는다 (infra.md 3절)
-# 절차:        infra.md 4절 (cp judge0.conf.example judge0.conf → 비밀값 채움 → up -d db redis → 10초 → up -d)
+# 절차:        infra.md 4절 (cp judge0.conf.example judge0.conf → 비밀값 채움 → docker compose up -d --build)
 # 포트:        2358 은 VM 내부 브리지(10.x)에만 열린다 - 인터넷·nginx 미노출. BE 만 X-Auth-Token 으로 호출
-# 원본:        https://github.com/judge0/judge0/releases/tag/v1.13.1 의 docker-compose.yml 과 동일 구조, 설정 파일만 우리 값
+# 원본:        https://github.com/judge0/judge0/releases/tag/v1.13.1 기반, 서버와 워커에 MySQL 어댑터 적용
 
 x-logging: &default-logging
   logging:
@@ -13,9 +13,21 @@ x-logging: &default-logging
 
 services:
   server:
-    image: judge0/judge0:1.13.1
+    image: haedal-judge0-mysql:1.13.1
+    pull_policy: never
+    build: ./mysql
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
     volumes:
       - ./judge0.conf:/judge0.conf:ro
+    healthcheck:
+      test: ["CMD", "ruby", "-rsocket", "-e", "TCPSocket.new('127.0.0.1', 2358).close"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
     ports:
       - "2358:2358"
     privileged: true      # isolate 샌드박스가 cgroup 을 직접 다룬다 - Judge0 공식 요구
@@ -23,7 +35,11 @@ services:
     restart: always
 
   workers:
-    image: judge0/judge0:1.13.1
+    image: haedal-judge0-mysql:1.13.1
+    pull_policy: never
+    depends_on:
+      server:
+        condition: service_healthy
     command: ["./scripts/workers"]
     volumes:
       - ./judge0.conf:/judge0.conf:ro
@@ -31,11 +47,26 @@ services:
     <<: *default-logging
     restart: always
 
+  migration:
+    profiles: ["tools"]
+    image: haedal-judge0-mysql:1.13.1
+    pull_policy: never
+    volumes:
+      - ./judge0.conf:/judge0.conf:ro
+    entrypoint: ["bash", "-ec", "source ./scripts/load-config && exec rails runner /api/mysql/import.rb"]
+
   db:
-    image: postgres:13.0
+    image: mysql:8.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$${MYSQL_PASSWORD}\" mysql -h 127.0.0.1 -u \"$${MYSQL_USER}\" \"$${MYSQL_DATABASE}\" -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
     env_file: judge0.conf
     volumes:
-      - data:/var/lib/postgresql/data/
+      - mysql-data:/var/lib/mysql
     <<: *default-logging
     restart: always
 
@@ -50,4 +81,4 @@ services:
     restart: always
 
 volumes:
-  data:
+  mysql-data:

@@ -3,5 +3,5 @@
 
 alter table submissions drop column score;
 alter table submissions add column commented_by bigint;                          -- 코멘트 작성 운영진 - 코멘트 없으면 null
-alter table submissions add column commented_at timestamp(6) with time zone;     -- 코멘트 마지막 변경 시각 - 코멘트 없으면 null
+alter table submissions add column commented_at datetime(6);     -- 코멘트 마지막 변경 시각 - 코멘트 없으면 null
 alter table submissions add constraint fk_submissions_commented_by foreign key (commented_by) references users (id);

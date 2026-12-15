@@ -9,11 +9,7 @@ spring:
     properties:
       hibernate:
         format_sql: true
-  flyway:
-    # 기동 시 classpath:db/migration 의 V{n}__{설명}.sql 을 순서대로 적용 (Flyway → JPA 순서는 Boot가 보장). 적용된 파일은 수정 금지 - 체크섬 검증
-    # Flyway 이전(ddl-auto update)에 만든 DB는 리셋이 원칙. 데이터를 보존해야 할 때만 환경변수 SPRING_FLYWAY_BASELINE_ON_MIGRATE=true 로 1회 기동 -
-    # 그 DB를 V1(초기 스키마)이 적용된 상태로 간주한다 (baseline-version). README "실행법"·"운영 배포" 참고
-    baseline-version: 1
+        jdbc.time_zone: UTC
   jackson:
     time-zone: UTC       # 응답의 시각은 UTC(ISO-8601) - KST 변환은 프론트 책임 (docs 결정)
   servlet:
@@ -21,7 +17,7 @@ spring:
       max-file-size: 10MB     # 제출 zip 한도 - 서비스 검증과 이중 (docs/submission/design.md 결정 14 - 20MB에서 축소)
       max-request-size: 15MB  # 파일 + request JSON 파트 여유분
 
-ondal:
+haedal:
   upload:
     dir: ./uploads       # 제출 파일 저장 루트 - submissions/{UUID}.zip 키가 이 아래에 놓인다. S3 전환 시 FileStorage만 교체
   judge:
@@ -50,18 +46,21 @@ ondal:
       poll-timeout-ms: 60000
       max-attempts: 8              # 일시 장애 재시도 - 2s,4s,...256s 백오프 뒤 JUDGE_ERROR
   problem-bank:
-    # 문제 은행 레포(비공개 ondal-problems)에서 관리자 화면 "깃허브에서 가져오기"로 직접 가져온다 (docs 결정 11 보완)
+    # 문제 은행 레포(비공개 haedal-problems)에서 관리자 화면 "깃허브에서 가져오기"로 직접 가져온다 (docs 결정 11 보완)
     # 서버가 GitHub API 로 ref 의 zip 을 받아 problems/*/{meta.json, problem.md, tests/} 를 읽는다 - 로컬 빌드(bank.json) 불필요
     async: true                  # 작업은 별도 스레드, 화면은 GET .../status 폴링 (프록시 60초 제한 회피). test 는 false
     github:
       api-url: https://api.github.com
-      repo: KNU-HAEDAL-Website-v3/ondal-problems
+      repo: KNU-HAEDAL-Website-v3/haedal-problems
       ref: main
       token: ""                  # 비우면 미설정 - 화면은 파일 업로드만. prod 는 .env PROBLEM_BANK_GITHUB_TOKEN (그 레포 Contents 읽기 전용 PAT)
   auth:
-    # stub: loginId 만 보내면 통과 (local·test) / oidc: 홈페이지 Keycloak 로그인 (prod - 아래 prod 절에서 지정)
-    # prod 프로필에서 stub 이면 StubAuthService 가 기동을 막는다 - 설정 실수로 스텁이 운영에 올라가는 사고 방지
-    mode: stub
+    oidc:
+      issuer: https://accounts.google.com
+      client-id: ${GOOGLE_CLIENT_ID}
+      client-secret: ${GOOGLE_CLIENT_SECRET}
+      redirect-uri: ${GOOGLE_REDIRECT_URI:http://localhost:8080/api/auth/callback}
+      frontend-url: ${FE_URL:http://localhost:5173}
 
 server:
   servlet:
@@ -76,16 +75,16 @@ logging:
     org.hibernate.SQL: debug   # 학습용 - 실행되는 SQL이 보여야 주니어가 JPA 감을 잡는다
 
 ---
-# ===== local: 개발자 PC + docker compose의 PostgreSQL =====
+# ===== local: 개발자 PC + docker compose의 MySQL =====
 # (test 프로필은 별도 파일 없음 - 데이터소스는 Testcontainers @ServiceConnection이 채운다)
 spring:
   config:
     activate:
       on-profile: local
   datasource:
-    url: jdbc:postgresql://localhost:5432/ondal
-    username: ondal
-    password: ondal-local-password   # 로컬 도커 전용 값 - 진짜 비밀은 application-local.yml(.gitignore됨)에
+    url: jdbc:mysql://localhost:3306/haedal?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+    username: haedal
+    password: haedal-local-password   # 로컬 도커 전용 값 - 진짜 비밀은 application-local.yml(.gitignore됨)에
 
 ---
 # ===== prod: 해달 서버 - docker-compose.prod.yml + .env로 실행 (Dockerfile 이미지) =====
@@ -94,41 +93,33 @@ spring:
     activate:
       on-profile: prod
   datasource:
-    url: jdbc:postgresql://db:5432/ondal   # db = compose 서비스명 (컨테이너 내부 네트워크)
-    username: ondal
+    url: jdbc:mysql://db:3306/haedal?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true   # db = compose 서비스명 (컨테이너 내부 네트워크)
+    username: haedal
     password: ${DB_PASSWORD}               # 서버의 .env에서 주입
   jpa:
     properties:
       hibernate:
         format_sql: false
 
-ondal:
+haedal:
   judge:
-    # 엔진 연결 전 기본값 off - 출제·저장은 되고 채점은 대기. Judge0(VM) 준비 후 .env 에 ONDAL_JUDGE_ENGINE=judge0, JUDGE0_URL, JUDGE0_TOKEN
-    engine: ${ONDAL_JUDGE_ENGINE:off}
+    # 엔진 연결 전 기본값 off - 출제·저장은 되고 채점은 대기. Judge0(VM) 준비 후 .env 에 HAEDAL_JUDGE_ENGINE=judge0, JUDGE0_URL, JUDGE0_TOKEN
+    engine: ${HAEDAL_JUDGE_ENGINE:off}
     judge0:
       url: ${JUDGE0_URL:}
       token: ${JUDGE0_TOKEN:}
   problem-bank:
     github:
-      repo: ${PROBLEM_BANK_REPO:KNU-HAEDAL-Website-v3/ondal-problems}
+      repo: ${PROBLEM_BANK_REPO:KNU-HAEDAL-Website-v3/haedal-problems}
       ref: ${PROBLEM_BANK_REF:main}
       token: ${PROBLEM_BANK_GITHUB_TOKEN:}   # 비어 있으면 "깃허브에서 가져오기" 비활성 - 파일 업로드는 계속 가능
   cors:
-    # FE 커스텀 도메인들이 기본값(Ondal + HOJ). pages.dev 미리보기 오리진은 세션 쿠키(lax)가 실리지 않아 로그인 불가 - 필요 시 .env에서 쉼표로 추가(공백 금지)
-    allowed-origins: ${CORS_ORIGINS:https://ondal.haedal-sos-man-in-the-mirror.com,https://oj.haedal-sos-man-in-the-mirror.com}
+    # FE 커스텀 도메인들이 기본값(Haedal + HOJ). pages.dev 미리보기 오리진은 세션 쿠키(lax)가 실리지 않아 로그인 불가 - 필요 시 .env에서 쉼표로 추가(공백 금지)
+    allowed-origins: ${CORS_ORIGINS:https://www.knu-haedal-dev.com,https://oj.haedal-sos-man-in-the-mirror.com}
   auth:
-    mode: oidc   # 홈페이지 로그인(Keycloak) - OIDC 인가 코드 + PKCE, BE 가 코드 교환 (docs 결정 7). auth/oidc 패키지
     oidc:
-      # OIDC_ISSUER 는 기본값 없음 - 비어 있으면 기동 실패(placeholder 미해결). 예: https://auth.haedal-sos-man-in-the-mirror.com/realms/haedal
-      # BE 는 이 공개 주소로 Keycloak 에 접근한다 (Discovery·토큰 교환·JWKS - Cloudflare 경유). ID 토큰의 iss 와 정확히 같아야 한다
-      issuer: ${OIDC_ISSUER}
-      client-id: ${OIDC_CLIENT_ID:ondal-be}
-      client-secret: ${OIDC_CLIENT_SECRET}      # Keycloak 클라이언트(confidential)의 secret - .env 에서 주입
-      # Keycloak 클라이언트의 Valid redirect URIs 에 등록된 값과 문자 단위로 같아야 한다
-      redirect-uri: ${OIDC_REDIRECT_URI:https://ondal-api.haedal-sos-man-in-the-mirror.com/api/auth/callback}
-      # 로그인 성공 후 돌아갈 기본 FE. 로그인 실패는 {frontend-url}/login?error=코드 로 보낸다
-      frontend-url: ${FE_URL:https://ondal.haedal-sos-man-in-the-mirror.com}
+      redirect-uri: ${GOOGLE_REDIRECT_URI:https://haedal-api.knu-haedal-dev.com/api/auth/callback}
+      frontend-url: ${FE_URL:https://www.knu-haedal-dev.com}
       # FE 가 여럿일 때 app 키 -> 주소. 클라이언트는 ?app=hoj 처럼 **키만** 보내고 오리진은 여기서만 온다(오픈 리다이렉트 차단)
       # HOJ 서브도메인 배포 전에는 비워 두면 된다 - 모든 로그인이 기본 FE 로 돌아간다
       frontend-urls:
@@ -141,7 +132,7 @@ server:
   servlet:
     session:
       cookie:
-        # FE(ondal.도메인)와 API(ondal-api.도메인)는 같은 등록 도메인 = same-site → lax 로 쿠키가 실리고 CSRF 1차 방어도 유지
+        # FE(www.도메인)와 API(haedal-api.도메인)는 같은 등록 도메인 = same-site → lax 로 쿠키가 실리고 CSRF 1차 방어도 유지
         # FE를 다른 사이트(*.pages.dev 등)에서 띄울 때만 .env에서 COOKIE_SAMESITE=none (secure 필수)
         # secure=true 는 HTTPS 전제 - http://IP:8080 직접 테스트 동안만 .env에서 false 로 임시 하향
         same-site: ${COOKIE_SAMESITE:lax}

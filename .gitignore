@@ -47,3 +47,7 @@ cookie.txt
 
 # Judge0 설정 - 비밀값(토큰·비밀번호) 포함, 서버(VM)에만 존재 (infra/judge0/README.md)
 infra/judge0/judge0.conf
+
+# Judge0 이관 파일
+infra/judge0/judge0-backup.dump
+infra/judge0/judge0-history.jsonl

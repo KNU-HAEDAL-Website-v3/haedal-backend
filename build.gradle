@@ -28,14 +28,14 @@ dependencies {
 	developmentOnly 'org.springframework.boot:spring-boot-devtools'
 	// 스키마 마이그레이션 - 기동 시 db/migration 의 V{n}__*.sql 적용. Flyway 10+ 는 DB별 모듈이 따로 필요하다. 버전은 Boot BOM 관리
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'
-	implementation 'org.flywaydb:flyway-database-postgresql'
-	runtimeOnly 'org.postgresql:postgresql'
+	implementation 'org.flywaydb:flyway-mysql'
+	runtimeOnly 'com.mysql:mysql-connector-j'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
-	// 테스트용 PostgreSQL(Testcontainers 2.x - 아티팩트명이 1.x와 다르다. 버전은 Boot BOM이 관리)
+	// 테스트용 MySQL(Testcontainers 2.x - 아티팩트명이 1.x와 다르다. 버전은 Boot BOM이 관리)
 	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
-	testImplementation 'org.testcontainers:testcontainers-postgresql'
+	testImplementation 'org.testcontainers:testcontainers-mysql'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	// OIDC 테스트의 가짜 IdP(support/FakeOidcProvider)가 ID 토큰을 서명할 때 직접 쓴다 - oauth2-jose 가 끌어오는 것과 같은 라이브러리, 버전은 Boot BOM 관리
 	testImplementation 'com.nimbusds:nimbus-jose-jwt'

@@ -1,0 +1,5 @@
+haedal:
+  auth:
+    oidc:
+      client-id: test-client
+      client-secret: test-secret

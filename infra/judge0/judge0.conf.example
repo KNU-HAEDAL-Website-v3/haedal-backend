@@ -1,5 +1,5 @@
 ################################################################################
-# Judge0 1.13.1 설정 - Ondal 용 (docs judge/infra.md 5절)
+# Judge0 1.13.1 설정 - Haedal 용 (docs judge/infra.md 5절)
 # 사용: cp judge0.conf.example judge0.conf 후 <...> 자리를 채운다. judge0.conf 는 gitignore (비밀값)
 # 여기 없는 변수는 Judge0 기본값 - 전체 목록: https://github.com/judge0/judge0/blob/v1.13.1/judge0.conf
 ################################################################################
@@ -8,7 +8,7 @@
 JUDGE0_TELEMETRY_ENABLE=false
 RESTART_MAX_TRIES=10
 MAINTENANCE_MODE=false
-MAINTENANCE_MESSAGE=Judge0 is currently in maintenance.
+MAINTENANCE_MESSAGE='Judge0 is currently in maintenance.'
 
 # BE 는 폴링만 쓴다 - 동기 대기·콜백·부가 입력면은 닫는다 (design.md 결정 5, infra.md 5절)
 ENABLE_WAIT_RESULT=false
@@ -38,12 +38,12 @@ REDIS_HOST=redis
 REDIS_PORT=6379
 REDIS_PASSWORD=<openssl rand -hex 16>
 
-# ---- PostgreSQL (compose 의 db 서비스) -----------------------------------------
-POSTGRES_HOST=db
-POSTGRES_PORT=5432
-POSTGRES_DB=judge0
-POSTGRES_USER=judge0
-POSTGRES_PASSWORD=<openssl rand -hex 16>
+# ---- MySQL 8.4 (compose 의 db 서비스) -----------------------------------------
+MYSQL_HOST=db
+MYSQL_PORT=3306
+MYSQL_DATABASE=judge0
+MYSQL_USER=judge0
+MYSQL_PASSWORD=<openssl rand -hex 16>
 
 # ---- 제출 기본값·상한 - 출제 폼 기본값(2초·256MB)과 상한(15초·512MB)에 맞춤 -------------
 CPU_TIME_LIMIT=2
